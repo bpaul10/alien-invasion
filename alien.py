@@ -3,12 +3,13 @@ program name: ultra alien invasion
 Author: Bernard Paul 
 Purpose:this file manages the alien sprite
 starter link:
-date updated: 11/15/26
+date updated: 11/29/26
 
 """
 
 import pygame
 from pygame.sprite import Sprite
+from pathlib import Path
 
 class Alien(Sprite):
     """class to represent a single alien in the fleet."""
