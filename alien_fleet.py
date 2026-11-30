@@ -2,7 +2,7 @@
 Program: alien_fleet.py
 Author: Bernard Paul
 Purpose: this will manage the alien fleet and how it moves and drops down the screen
-starter link: 
+starter link: none
 date updated: 11/29/26
 """
 
@@ -19,28 +19,47 @@ class AlienFleet:
         self.aliens = pygame.sprite.Group()
         self.create_fleet()
 
+
     def create_fleet(self):
-        """create a fleet of aliens that will be aranged in rowsd and columns"""
+        """Create a new fleet of aliens."""
+
+        self.aliens.empty()
+
         alien = Alien(self.ai_game)
         alien_width, alien_height = alien.rect.size
 
-        possible_width = self.settings.screen_width - (2 * alien_width)
-        possible_height = self.settings.screen_height - (3 * alien_height) 
+        # Leave room for the player's ship at the bottom.
+        available_width = self.settings.screen_width - (2 * alien_width)
+        available_height = (
+            self.settings.screen_height
+            - self.ai_game.ship.rect.height
+            - (4 * alien_height)
+        )
 
-        columns = possible_width // (2 * alien_width)
-        rows = possible_height // (2 * alien_height)
+        columns = available_width // (2 * alien_width)
+        rows = available_height // (2 * alien_height)
 
-        for row in range(rows):
-            for column in range(columns):
-                self.create_alien(column, row, alien_width, alien_height)
+        for row in range(int(rows)):
+            for column in range(int(columns)):
+                self._create_alien(
+                    column,
+                    row,
+                    alien_width,
+                    alien_height
+                )
+
 
     def _create_alien(self, column, row, alien_width, alien_height):
-        """create an alien and place it in the fleet"""
+        """make and position an individual alien."""
+
         alien = Alien(self.ai_game)
-        alien.x = alien_width + 2 * alien_width * column
+
+        alien.x = alien_width + (2 * alien_width * column)
+        alien.y = alien_height + (2 * alien_height * row)
+
         alien.rect.x = alien.x
-        alien.rect.y = alien_height + 2 * alien_height * row
-        alien.y = alien.rect.y
+        alien.rect.y = alien.y
+
         self.aliens.add(alien)
 
 
