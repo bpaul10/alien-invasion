@@ -1,4 +1,4 @@
 
 milestone 1: https://youtu.be/aaC7trzjboc
 
-milestone 2:
+milestone 2: https://youtu.be/2Q4v8uQQsf0
