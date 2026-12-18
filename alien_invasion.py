@@ -3,7 +3,7 @@ program name: ultra alien invasion
 Author: Bernard Paul 
 Purpose: this is the main alien invasion file that runs the main game 
 starter link:
-date updated: 11/29/26
+date updated: 12/18/26
 
 """
 import sys
@@ -19,7 +19,8 @@ from alien import Alien
 from arsenal import Vault
 from alien_fleet import AlienFleet
 
-
+from button import Button
+from hud import HUD
 class AlienInvasion:
     """Overall class to manage game assets and behavior"""
 
@@ -36,6 +37,7 @@ class AlienInvasion:
         self.settings.screen_height = self.screen.get_rect().height
         #displays the game name 
         pygame.display.set_caption("Ultra Alien Invasion -Track 1 Mechnics")
+        self.font = pygame.font.SysFont(None, 72)
 
         # Create an instance to store game statistics.
         self.stats = GameStats(self)
@@ -43,7 +45,8 @@ class AlienInvasion:
 
         self.ship = Ship(self)
         self.vault = Vault(self) #vault manages the players bullets 
-
+        self.score = 0
+        self.level = 1
         
         self.bullets = pygame.sprite.Group() #makes the group that stores the bullets
         # Create and manage the enemy fleet.
@@ -54,7 +57,10 @@ class AlienInvasion:
         #self.play_button = Button(self, "Play")  
         self.game_over = False
         
+        self.play_button = Button(self, "Play")
+        self.hud = HUD(self)
 
+        pygame.mouse.set_visible(True)
     def run_game(self):
         """Start the main game loop."""
 
@@ -73,7 +79,7 @@ class AlienInvasion:
             self._update_screen()
             self.clock.tick(60)
     def _check_bullet_alien_collisions(self):
-        """will get rid of\ aliens and bullets when they collide."""
+        """Remove aliens when bullets hit them and update the score."""
 
         collisions = pygame.sprite.groupcollide(
             self.vault.bullets,
@@ -82,11 +88,19 @@ class AlienInvasion:
             True
         )
 
+        # Add points for every alien destroyed.
         if collisions:
-            print("ALIEN DESTROYED!")
+            for aliens in collisions.values():
+                self.score += (
+                    len(aliens) * self.settings.alien_points
+                )
 
-        # Create a new fleet after all aliens are destroyed.
+            print(f"CURRENT SCORE: {self.score}")
+
+        # Create a new fleet when all aliens are destroyed.
         if not self.fleet.aliens:
+            self.level += 1
+            self.settings.increase_speed()
             self.fleet.create_fleet()
     def _check_ship_alien_collisions(self):
         """check if an alien collides with the player's ship."""
@@ -118,30 +132,47 @@ class AlienInvasion:
         if self.fleet.check_bottom():
             self.game_over = True
     def _check_events(self):
-        """respond to keypresses and mouse events"""
+        """Check for keyboard, mouse, and quit events."""
 
         for event in pygame.event.get():
+
             if event.type == pygame.QUIT:
+                pygame.quit()
                 sys.exit()
+
             elif event.type == pygame.KEYDOWN:
                 self._check_keydown_events(event)
+
             elif event.type == pygame.KEYUP:
                 self._check_keyup_events(event)
-            """            
+
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                mouse_pos = pygame.mouse.get_pos()
-                self._check_play_button(mouse_pos)
-            """
-   
+
+                if event.button == 1:
+                    mouse_position = event.pos
+
+                    # Check if Play or Restart was clicked.
+                    if self.play_button.rect.collidepoint(mouse_position):
+
+                        if not self.game_active or self.game_over:
+
+                            if self.game_over:
+                                self._restart_game()
+                            else:
+                                self._start_game()
 
     def _check_keydown_events(self, event):
         """Respond to keypresses."""
         if event.key == pygame.K_RIGHT:
             self.ship.moving_right = True
+        if not self.game_active or self.game_over:
+            return
         elif event.key == pygame.K_LEFT:
             self.ship.moving_left = True
         elif event.key == pygame.K_q:
             sys.exit()
+            pygame.quit()
+
         elif event.key == pygame.K_SPACE:
             if not self.game_over:
                 self.vault.fire()
@@ -169,7 +200,7 @@ class AlienInvasion:
             self.ship.moving_right = False
         elif event.key == pygame.K_LEFT:
             self.ship.moving_left = False
-
+        pygame.mouse.set_visible(False)
   
    
  
@@ -265,26 +296,42 @@ class AlienInvasion:
             self.game_active = False
             pygame.mouse.set_visible(True)
 
+    def _start_game(self):
+        """Start the game for the first time."""
+        self.game_active = True
+        self.game_over = False
+
+        pygame.mouse.set_visible(False)
+    def _end_game(self):
+        """Stop gameplay and show the game-over screen."""
+
+        self.game_active = False
+        self.game_over = True
+
+        self.play_button.set_message("Restart")
+
+        # Show the mouse cursor.
+        pygame.mouse.set_visible(True)
+
+        print("GAME OVER - MOUSE VISIBLE:", pygame.mouse.get_visible())
 
 
-    
     def _restart_game(self):
-        """Restart the game after the player loses."""
-
+        """Reset the game so the player can play again."""
         # Reset player health and position.
         self.ship.health = self.settings.ship_health
         self.ship.center_ship()
 
-        # Reset player movement.
+        # Reset movement.
         self.ship.moving_right = False
         self.ship.moving_left = False
 
-        # Reset shield.
+        # Reset shield ability.
         self.ship.shield_active = False
         self.ship.shield_end_time = 0
         self.ship.shield_ready_time = 0
 
-        # Reset triple shot.
+        # Reset triple-shot ability.
         self.ship.triple_shot_active = False
         self.ship.triple_shot_end_time = 0
         self.ship.triple_shot_ready_time = 0
@@ -292,26 +339,82 @@ class AlienInvasion:
         # Reset damage cooldown.
         self.ship.last_damage_time = 0
 
-        # Clear bullets.
+        # Remove existing bullets.
         self.vault.bullets.empty()
         self.vault.time_last_shot = 0
 
-        # Reset alien speed and direction.
+        # Reset game settings.
         self.settings.initialize_dynamic_settings()
 
-        # Create a fresh fleet.
+        # Create a fresh alien fleet.
         self.fleet.create_fleet()
 
-        # Reset game statistics.
-        self.stats.reset_stats()
+        # Reset score and level.
+        self.score = 0
+        self.level = 1
 
-        # Allow the game to run again.
+        # Reset game states.
         self.game_over = False
         self.game_active = True
 
+        self.play_button.set_message("Play")
 
+        pygame.mouse.set_visible(False)
 
+    def _draw_start_screen(self):
+        """Display the title and Play button."""
+        title = self.font.render(
+            "ULTRA ALIEN INVASION",
+            True,
+            (255, 255, 255)
+        )
 
+        title_rect = title.get_rect(
+            center=(
+                self.screen.get_width() // 2,
+                self.screen.get_height() // 2 - 120
+            )
+        )
+
+        self.screen.blit(title, title_rect)
+
+        instructions = pygame.font.SysFont(
+            None, 32
+        ).render(
+            "Press Q to quit",
+            True,
+            (200, 200, 200)
+        )
+
+        instructions_rect = instructions.get_rect(
+            center=(
+                self.screen.get_width() // 2,
+                self.screen.get_height() // 2 + 90
+            )
+        )
+
+        self.screen.blit(instructions, instructions_rect)
+
+        self.play_button.draw_button()
+    def _draw_game_over_screen(self):
+        """Display the game-over message and restart button."""
+
+        game_over_text = self.font.render(
+            "GAME OVER",
+            True,
+            (255, 50, 50)
+        )
+
+        game_over_rect = game_over_text.get_rect(
+            center=(
+                self.screen.get_width() // 2,
+                self.screen.get_height() // 2 - 120
+            )
+        )
+
+        self.screen.blit(game_over_text, game_over_rect)
+
+        self.play_button.draw_button()
     def _draw_health_bar(self):
         """drawing the players health bar"""
         bar_x =20
@@ -345,39 +448,36 @@ class AlienInvasion:
 
         self.screen.blit(shield_text, (20, 90))
         self.screen.blit(triple_shot_text, (20, 120))
-
-
     def _update_screen(self):
-        """update image on the screen, and flip to the new screen."""
+        """Draw all game objects and update the display."""
 
-            #redraw the screen during each pass through the loop
         self.screen.fill(self.settings.bg_color)
-        for bullet in self.bullets.sprites():
-            bullet.draw_bullet()
-        self.ship.blitme()
-        self.fleet.aliens.draw(self.screen)
-        self.vault.draw()
-        self._draw_health_bar()
-        self._draw_ability_status()
 
-        # draw the score information
-        #self.sb.show_score()
+        if self.game_active and not self.game_over:
 
-        if self.game_over:
-            game_over_text = pygame.font.SysFont(None, 70).render("Game over - r to restart", True, (200, 0, 0))
-            text_rect = game_over_text.get_rect(center=self.screen.get_rect().center)
-            self.screen.blit(game_over_text, text_rect)
-        # draw the play buitton if the game is inactive
-        """        
-        if not self.game_active:
-            self.play_button.draw_button()
-        
+            # Hide cursor during gameplay.
+            pygame.mouse.set_visible(False)
 
+            self.fleet.aliens.draw(self.screen)
+            self.ship.blitme()
+            self.vault.draw()
+            self.hud.draw()
 
-            #Make the most recently drawn screeen visible"""
-        
+        elif self.game_over:
+
+            # Show cursor on game-over screen.
+            pygame.mouse.set_visible(True)
+
+            self._draw_game_over_screen()
+
+        else:
+
+            # Show cursor on start screen.
+            pygame.mouse.set_visible(True)
+
+            self._draw_start_screen()
+
         pygame.display.flip()
-
     
 if __name__ == '__main__':
     # Make a game instance, and run the game

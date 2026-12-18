@@ -64,17 +64,36 @@ class HUD:
         self.screen.blit(triple_text, (20, 120))
 
     def draw_score(self):
-        """display the players score"""
-        score_text = self.font.render(f"Score: {self.ai_game.stats.score}", True, self.white)
-        self.screen.blit(score_text, (self.settings.screen_width - 170, 20))
+        """Display the player's current score."""
+
+        score_text = self.font.render(
+            f"Score: {self.ai_game.score}",
+            True,
+            self.white
+        )
+
+        self.screen.blit(
+            score_text,
+            (self.screen.get_width() - 170, 20)
+        )
 
     def draw_level(self):
-        """display the current game level """
-        level_text = self.font.render(f"Level: {self.ai_game.stats.level}", True, self.white)
-        self.screen.blit(level_text, (self.settings.screen_width - 170, 50))
+        """Display the current game level."""
+
+        level_text = self.font.render(
+            f"Level: {self.ai_game.level}",
+            True,
+            self.white
+        )
+
+        self.screen.blit(
+            level_text,
+            (self.screen.get_width() - 170, 55)
+        )
 
     def draw(self):
-        """draw all HUD elements on the screen"""
+        """Draw all HUD elements."""
+
         self.draw_health_bar()
         self.draw_abilities()
         self.draw_score()
