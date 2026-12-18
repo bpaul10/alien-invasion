@@ -3,7 +3,7 @@ program name: ultra alien invasion
 Author: Bernard Paul 
 Purpose: this is the main alien invasion file that runs the main game 
 starter link:
-date updated: 11/15/26
+date updated: 11/29/26
 
 """
 import sys
@@ -12,13 +12,12 @@ import pygame
 from settings import Settings
 from game_stats import GameStats
 from scoreboard import Scoreboard
-from button import Button
 
 from ship import Ship
 from bullet import Bullet
 from alien import Alien
-from vault import Vault
-
+from arsenal import Vault
+from alien_fleet import AlienFleet
 
 
 class AlienInvasion:
@@ -47,9 +46,8 @@ class AlienInvasion:
 
         
         self.bullets = pygame.sprite.Group() #makes the group that stores the bullets
-        self.aliens = pygame.sprite.Group() #makes the group the stores the aliens
-        #self._create_fleet()
-        self._create_alien() #will create an alien
+        # Create and manage the enemy fleet.
+        self.fleet = AlienFleet(self)
 
         #start Alien Invasion in an active state
         self.game_active = True
@@ -58,20 +56,67 @@ class AlienInvasion:
         
 
     def run_game(self):
-        """Start the main loop for the game."""
+        """Start the main game loop."""
+
         while True:
             self._check_events()
+
             if self.game_active and not self.game_over:
                 self.ship.update()
-                self._update_aliens()
-                self._update_bullets()
+                self.fleet.update()
                 self.vault.update()
+
                 self._check_bullet_alien_collisions()
+                self._check_ship_alien_collisions()
+                self._check_aliens_bottom()
+             
             self._update_screen()
             self.clock.tick(60)
+    def _check_bullet_alien_collisions(self):
+        """will get rid of\ aliens and bullets when they collide."""
 
+        collisions = pygame.sprite.groupcollide(
+            self.vault.bullets,
+            self.fleet.aliens,
+            True,
+            True
+        )
 
+        if collisions:
+            print("ALIEN DESTROYED!")
 
+        # Create a new fleet after all aliens are destroyed.
+        if not self.fleet.aliens:
+            self.fleet.create_fleet()
+    def _check_ship_alien_collisions(self):
+        """check if an alien collides with the player's ship."""
+
+        collisions = pygame.sprite.spritecollide(
+            self.ship,
+            self.fleet.aliens,
+            False
+        )
+
+        if collisions:
+            print("SHIP COLLISION DETECTED!")
+
+            for alien in collisions:
+                alien.kill()
+
+                if not self.ship.shield_active:
+                    self.ship.take_damage()
+
+                print("CURRENT HEALTH:", self.ship.health)
+
+                if self.ship.health <= 0:
+                    print("PLAYER DIED!")
+                    self.game_over = True
+                    return
+    def _check_aliens_bottom(self):
+        """will end the game when an alien reaches the bottom."""
+
+        if self.fleet.check_bottom():
+            self.game_over = True
     def _check_events(self):
         """respond to keypresses and mouse events"""
 
@@ -87,32 +132,7 @@ class AlienInvasion:
                 mouse_pos = pygame.mouse.get_pos()
                 self._check_play_button(mouse_pos)
             """
-    def _check_play_button(self, mouse_pos):
-        """start a new game when the player clicks Play"""
-        button_clicked = self.play_button.rect.collidepoint(mouse_pos)
-        
-        if button_clicked and not self.game_active:
-            #rest the game settings 
-            self.settings.initialize_dynamic_settings()
-            #will reset the game statistics
-            self.stats.reset_stats()
-            #self.sb.prep_score()
-            #self.sb.prep_level()
-            #self.sb.prep_ships()
-
-
-
-            self.game_active = True
-            # Get rid of any remaining bullets and aliens.
-            self.bullets.empty()
-            self.aliens.empty()
-
-            #create a new fleet and center the ship
-            self._create_fleet()
-            self.ship.center_ship()
-            pygame.mouse.set_visible(False)
-            
-
+   
 
     def _check_keydown_events(self, event):
         """Respond to keypresses."""
@@ -135,8 +155,13 @@ class AlienInvasion:
                 self.ship.activate_triple_shot()
 
         elif event.key == pygame.K_r:
+            print("R KEY PRESSED")
+
             if self.game_over:
+                print("RESTARTING GAME...")
                 self._restart_game()
+                print("GAME OVER STATUS:", self.game_over)
+                print("GAME ACTIVE STATUS:", self.game_active)
 
     def _check_keyup_events(self, event):
         """Respond to key releases."""
@@ -145,51 +170,10 @@ class AlienInvasion:
         elif event.key == pygame.K_LEFT:
             self.ship.moving_left = False
 
-    def _fire_bullet(self):
-        """create a new bullet and add it to the bullets group"""
-        if len(self.bullets) < self.settings.bullets_allowed:
-
-            new_bullet = Bullet(self)
-            self.bullets.add(new_bullet)
-    def _update_bullets(self):
-        """Update position of bullets and get rid of old bullets."""
-        # Update bullet positions.
-        self.bullets.update()
-
-        # Get rid of bullets that have disappeared.
-        for bullet in self.bullets.copy():
-            if bullet.rect.bottom <= 0:
-                 self.bullets.remove(bullet)
-
-        self._check_bullet_alien_collisions()
-    def _check_bullet_collisions(self):
-        """Remove aliens when bullets hit them."""
-        pygame.sprite.groupcollide(
-            self.arsenal.bullets,
-            self.aliens,
-            True,
-            True
-        )
-
-        if not self.aliens:
-            self._create_alien()
-    def _check_bullet_alien_collisions(self):
-        """Respond to bullet-alien collisions."""
-        # Remove any bullets and aliens that have collided.
-        collisions = pygame.sprite.groupcollide(
-                self.vault.bullets,
-                self.aliens,
-                True,
-                True
-            )
-
-        if collisions:
-            print("ALIEN DESTROYED!")
-
-            # Create another alien when all aliens are destroyed.
-        if not self.aliens:
-            self._create_alien()
-            
+  
+   
+ 
+  
     def _create_fleet(self):
         """create the fleet of aliens"""
         #create an alien and keep doing until there is no room
@@ -220,8 +204,6 @@ class AlienInvasion:
         
         """
         self.aliens.add(new_alien)
-
-
 
     def _update_aliens(self):
         """check if the fleet is at an edge then update positions"""
@@ -275,36 +257,59 @@ class AlienInvasion:
             self.aliens.empty()
 
             #create a new fleet and center the ship
-            self._create_fleet()
+            self.create_fleet()
             self.ship.center_ship()
             #creates a pause
             sleep(0.5)
         else:
             self.game_active = False
             pygame.mouse.set_visible(True)
-            
-    def _check_aliens_bottom(self):
-        """check if any aliens have reached the bottom of the screen"""
-        for alien in self.aliens.sprites():
-            if alien.rect.bottom >= self.settings.screen_height:
-                #treat thois same as if the ship got hit
-                self._ship_hit()
-                break 
 
+
+
+    
     def _restart_game(self):
-        """will reset the player and enemy for another game """
+        """Restart the game after the player loses."""
+
+        # Reset player health and position.
         self.ship.health = self.settings.ship_health
         self.ship.center_ship()
 
+        # Reset player movement.
+        self.ship.moving_right = False
+        self.ship.moving_left = False
+
+        # Reset shield.
         self.ship.shield_active = False
-        self.ship.triple_shot_active = False
         self.ship.shield_end_time = 0
+        self.ship.shield_ready_time = 0
+
+        # Reset triple shot.
+        self.ship.triple_shot_active = False
         self.ship.triple_shot_end_time = 0
+        self.ship.triple_shot_ready_time = 0
+
+        # Reset damage cooldown.
+        self.ship.last_damage_time = 0
+
+        # Clear bullets.
         self.vault.bullets.empty()
-        self.aliens.empty()
-        self._create_alien()
+        self.vault.time_last_shot = 0
+
+        # Reset alien speed and direction.
+        self.settings.initialize_dynamic_settings()
+
+        # Create a fresh fleet.
+        self.fleet.create_fleet()
+
+        # Reset game statistics.
+        self.stats.reset_stats()
+
+        # Allow the game to run again.
         self.game_over = False
-        self.game_active = True #might not need this part
+        self.game_active = True
+
+
 
 
     def _draw_health_bar(self):
@@ -350,7 +355,7 @@ class AlienInvasion:
         for bullet in self.bullets.sprites():
             bullet.draw_bullet()
         self.ship.blitme()
-        self.aliens.draw(self.screen)
+        self.fleet.aliens.draw(self.screen)
         self.vault.draw()
         self._draw_health_bar()
         self._draw_ability_status()
